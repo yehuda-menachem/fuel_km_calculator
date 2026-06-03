@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>מחשבון דלק לק"מ</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f5f4f0; --surface: #ffffff; --surface2: #f1efea;
+    --border: rgba(0,0,0,0.12); --border2: rgba(0,0,0,0.22);
+    --text: #1a1a18; --text2: #5f5e5a; --text3: #888780;
+    --green: #1D9E75; --green-light: #EAF3DE;
+    --amber: #BA7517; --amber-light: #FAEEDA;
+    --blue: #185FA5; --blue-light: #E6F1FB;
+    --red: #A32D2D; --red-light: #FCEBEB;
+    --radius: 10px; --radius-sm: 6px;
+  }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.55; min-height: 100vh; }
+  .page { max-width: 840px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+  h1 { font-size: 22px; font-weight: 500; margin-bottom: 0.2rem; }
+  .subtitle { font-size: 13px; color: var(--text3); margin-bottom: 1.25rem; }
+
+  /* ===== LOOKUP BOX ===== */
+  .lookup-box {
+    background: var(--blue-light);
+    border: 1px solid rgba(24,95,165,0.25);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.25rem;
+  }
+  .lookup-title { font-size: 13px; font-weight: 500; color: var(--blue); margin-bottom: 10px; }
+  .lookup-row { display: flex; gap: 8px; align-items: center; }
+  .lookup-input {
+    flex: 1; height: 40px; border: 1px solid rgba(24,95,165,0.4);
+    border-radius: var(--radius-sm); padding: 0 12px;
+    font-size: 16px; letter-spacing: 0.1em; background: #fff;
+    color: var(--text); outline: none; text-align: center;
+    font-weight: 500;
+  }
+  .lookup-input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(24,95,165,0.15); }
+  .lookup-btn {
+    height: 40px; padding: 0 20px; background: var(--blue);
+    color: #fff; border: none; border-radius: var(--radius-sm);
+    font-size: 14px; font-weight: 500; cursor: pointer; white-space: nowrap;
+  }
+  .lookup-btn:hover { background: #134d87; }
+  .lookup-btn:disabled { background: #888; cursor: not-allowed; }
+  .lookup-status { font-size: 13px; color: var(--text2); margin-top: 8px; min-height: 18px; }
+  .lookup-result {
+    margin-top: 10px; padding: 10px 12px;
+    background: var(--surface); border-radius: var(--radius-sm);
+    border: 1px solid rgba(24,95,165,0.2);
+    display: none;
+  }
+  .lookup-result.visible { display: block; }
+  .lookup-result-title { font-size: 15px; font-weight: 500; color: var(--text); margin-bottom: 6px; }
+  .lookup-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 6px; }
+  .lookup-field { font-size: 12px; }
+  .lookup-field span { color: var(--text3); }
+  .lookup-field strong { color: var(--text); }
+  .lookup-apply-btn {
+    margin-top: 10px; padding: 7px 16px;
+    background: var(--green); color: #fff; border: none;
+    border-radius: var(--radius-sm); font-size: 13px; font-weight: 500;
+    cursor: pointer;
+  }
+  .lookup-apply-btn:hover { background: #178a63; }
+  .lookup-error { color: var(--red); font-size: 13px; margin-top: 6px; display:none; }
+  .lookup-error.visible { display: block; }
+
+  /* ===== TABS ===== */
+  .tabs { display: flex; gap: 6px; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border); }
+  .tab { padding: 7px 16px; border-radius: var(--radius-sm) var(--radius-sm) 0 0; border: 1px solid transparent; border-bottom: none; background: transparent; font-size: 14px; cursor: pointer; color: var(--text2); position: relative; bottom: -1px; }
+  .tab.active { background: var(--surface); border-color: var(--border); color: var(--text); font-weight: 500; }
+  .tab:hover:not(.active) { background: var(--surface2); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ===== SECTION ===== */
+  .section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; margin-bottom: 14px; }
+  .section-title { font-size: 11px; font-weight: 500; color: var(--text3); text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 12px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  label { font-size: 12px; color: var(--text2); font-weight: 500; }
+  input[type="number"], select { width: 100%; height: 36px; border: 1px solid var(--border2); border-radius: var(--radius-sm); padding: 0 10px; font-size: 14px; background: var(--surface); color: var(--text); outline: none; }
+  input[type="number"]:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(24,95,165,0.12); }
+  input[type="range"] { flex: 1; accent-color: var(--green); cursor: pointer; }
+
+  .slider-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .slider-label { font-size: 13px; color: var(--text2); min-width: 145px; }
+  .slider-val { font-size: 14px; font-weight: 500; min-width: 60px; text-align: left; }
+
+  /* ===== RESULTS ===== */
+  .results { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .metric { background: var(--surface2); border-radius: var(--radius-sm); padding: 0.85rem 1rem; }
+  .metric-label { font-size: 12px; color: var(--text3); margin-bottom: 3px; }
+  .metric-val { font-size: 22px; font-weight: 500; color: var(--text); }
+  .metric-sub { font-size: 12px; color: var(--text3); margin-top: 1px; }
+  .metric.green .metric-val { color: var(--green); }
+  .metric.amber .metric-val { color: var(--amber); }
+  .metric.blue .metric-val { color: var(--blue); }
+
+  .chart-wrap { position: relative; width: 100%; height: 240px; margin-bottom: 12px; }
+  .note { font-size: 12px; color: var(--text3); margin-top: 4px; margin-bottom: 10px; padding: 8px 10px; background: var(--surface2); border-radius: var(--radius-sm); border-right: 3px solid var(--border2); }
+
+  .btn { display: inline-block; padding: 8px 18px; border: 1px solid var(--border2); border-radius: var(--radius-sm); background: var(--surface); font-size: 13px; cursor: pointer; color: var(--text); margin-top: 6px; }
+  .btn:hover { background: var(--surface2); }
+
+  .fuel-preset-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .fuel-preset { padding: 5px 12px; border: 1px solid var(--border2); border-radius: 20px; font-size: 13px; cursor: pointer; background: var(--surface); color: var(--text2); }
+  .fuel-preset.active { background: var(--blue-light); border-color: var(--blue); color: var(--blue); font-weight: 500; }
+
+  .price-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+  .price-table th { text-align: right; padding: 6px 8px; background: var(--surface2); font-weight: 500; color: var(--text2); font-size: 12px; border-bottom: 1px solid var(--border); }
+  .price-table td { padding: 5px 8px; border-bottom: 1px solid var(--border); }
+  .price-table tr:last-child td { border-bottom: none; }
+  .price-table tr:hover td { background: var(--surface2); }
+
+  .compare-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; margin-bottom: 14px; }
+  .compare-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .compare-row:last-child { border-bottom: none; }
+  .cmp-label { color: var(--text2); }
+  .cmp-val { font-weight: 500; }
+  .c-green { color: var(--green); } .c-amber { color: var(--amber); } .c-blue { color: var(--blue); }
+
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 500; }
+  .badge-blue { background: var(--blue-light); color: var(--blue); }
+  .badge-green { background: var(--green-light); color: #0F6E56; }
+
+  .history-note { font-size: 12px; color: var(--text3); margin-top: 6px; }
+
+  @media (max-width: 580px) { .grid2, .grid3 { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 380px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <h1>&#9981; מחשבון דלק לק"מ</h1>
+  <div class="subtitle">חישוב קילומטראז' שנתי ומצטבר לפי הוצאות דלק בפועל &bull; נתוני רכב ממשרד הרישוי</div>
+
+  <!-- ===== LOOKUP ===== -->
+  <div class="lookup-box">
+    <div class="lookup-title">&#128269; שליפת נתוני רכב לפי מספר רישוי (data.gov.il)</div>
+    <div class="lookup-row">
+      <input class="lookup-input" id="plate-input" type="text" maxlength="8" placeholder="12-345-67" oninput="formatPlate(this)" onkeydown="if(event.key==='Enter') lookupCar()">
+      <button class="lookup-btn" id="lookup-btn" onclick="lookupCar()">&#128269; שלוף נתונים</button>
+    </div>
+    <div class="lookup-status" id="lookup-status">הזן מספר רישוי ולחץ שלוף - הנתונים ישתלטו אוטומטית במחשבון</div>
+    <div class="lookup-error" id="lookup-error"></div>
+    <div class="lookup-result" id="lookup-result">
+      <div class="lookup-result-title" id="lr-title"></div>
+      <div class="lookup-fields" id="lr-fields"></div>
+      <button class="lookup-apply-btn" id="lr-apply" onclick="applyLookup()">&#10003; החל נתונים על המחשבון</button>
+    </div>
+  </div>
+
+  <!-- ===== TABS ===== -->
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('basic')">בסיסי</button>
+    <button class="tab" onclick="showTab('advanced')">מתקדם</button>
+    <button class="tab" onclick="showTab('compare')">השוואת חשמלי</button>
+    <button class="tab" onclick="showTab('history')">מחירים היסטוריים</button>
+  </div>
+
+  <!-- ===== TAB BASIC ===== -->
+  <div id="tab-basic" class="tab-panel active">
+    <div class="section">
+      <div class="section-title">סוג דלק ורכב</div>
+      <div class="fuel-preset-row" id="fuel-presets">
+        <button class="fuel-preset active" data-fuel="petrol95" onclick="selectFuel(this)">בנזין 95</button>
+        <button class="fuel-preset" data-fuel="petrol98" onclick="selectFuel(this)">בנזין 98</button>
+        <button class="fuel-preset" data-fuel="diesel" onclick="selectFuel(this)">סולר</button>
+        <button class="fuel-preset" data-fuel="hybrid" onclick="selectFuel(this)">היברידי</button>
+        <button class="fuel-preset" data-fuel="lpg" onclick="selectFuel(this)">גז LPG</button>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label>סוג רכב</label>
+          <select id="car-type" onchange="applyCarType()">
+            <option value="mini">מיני / עירוני (איאוס, ספארק)</option>
+            <option value="small">קטן (יריס, פיאסטה, קורסה)</option>
+            <option value="family" selected>משפחתי (קאמרי, ג'טה, מאזדה 6)</option>
+            <option value="suv_small">SUV קטן (HR-V, 2008, קאשקאי)</option>
+            <option value="suv_mid">SUV בינוני (RAV4, טיגואן, CX-5)</option>
+            <option value="suv_large">SUV גדול / 7 מושבים</option>
+            <option value="van">ון / מסחרי</option>
+            <option value="pickup">טנדר / פיקאפ</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>סוג נסיעה</label>
+          <select id="drive-type" onchange="applyDriveType()">
+            <option value="city">עירוני בלבד</option>
+            <option value="mixed" selected>מעורב (עיר + כביש)</option>
+            <option value="highway">כביש מהיר / בין-עירוני</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid2" style="margin-top:10px;">
+        <div class="field">
+          <label>צריכה בפועל (ק"מ / ליטר) <span class="badge badge-green" id="cons-source">ידני</span></label>
+          <input type="number" id="consumption" value="11.8" step="0.1" min="3" max="50" oninput="calc()">
+        </div>
+        <div class="field">
+          <label>מחיר ממוצע לליטר (₪) <span id="fuel-label-badge" class="badge badge-blue">בנזין 95 &bull; 2025</span></label>
+          <input type="number" id="fuel-price" value="7.90" step="0.01" min="2" max="20" oninput="calc()">
+        </div>
+      </div>
+    </div>
+    <div class="section">
+      <div class="section-title">הוצאות ותקופה</div>
+      <div class="grid2">
+        <div class="field">
+          <label>סה"כ שולם בפועל (כולל מע"מ)</label>
+          <input type="number" id="total-paid" value="13264" step="10" oninput="calcFromTotal()">
+        </div>
+        <div class="field">
+          <label>הוצאה מוכרת (אחרי ניכוי ⅔ מע"מ)</label>
+          <input type="number" id="annual-spend" value="12000" step="10" oninput="calcFromSpend()">
+        </div>
+      </div>
+      <div class="grid2" style="margin-top:10px;">
+        <div class="field">
+          <label>שנת התחלה</label>
+          <input type="number" id="start-year" value="2025" min="2000" max="2040" oninput="calc()">
+        </div>
+        <div class="field">
+          <label>מספר שנים</label>
+          <input type="number" id="years" value="25" min="1" max="40" oninput="calc()">
+        </div>
+      </div>
+      <div class="grid2" style="margin-top:10px;">
+        <div class="field">
+          <label>עליית מחיר דלק/שנה (%)</label>
+          <input type="number" id="price-rise" value="3.0" step="0.5" min="0" max="20" oninput="calc()">
+        </div>
+        <div class="field">
+          <label>עליית הוצאה שנתית (%)</label>
+          <input type="number" id="spend-rise" value="0" step="0.5" min="-10" max="20" oninput="calc()">
+        </div>
+      </div>
+    </div>
+    <div class="results" id="results-basic"></div>
+    <div class="chart-wrap"><canvas id="chart-main" role="img" aria-label="גרף קילומטרים ועלות לפי שנה">גרף שנתי</canvas></div>
+    <div class="note" id="note-main"></div>
+  </div>
+
+  <!-- ===== TAB ADVANCED ===== -->
+  <div id="tab-advanced" class="tab-panel">
+    <div class="section">
+      <div class="section-title">פרמטרים מתקדמים</div>
+      <div class="slider-row">
+        <span class="slider-label">אחוז נסיעה עירונית</span>
+        <input type="range" id="city-pct" min="0" max="100" value="50" step="5" oninput="updateSlider('city-pct','city-pct-val','%'); calc()">
+        <span class="slider-val" id="city-pct-val">50%</span>
+      </div>
+      <div class="slider-row">
+        <span class="slider-label">עומס תנועה ממוצע</span>
+        <input type="range" id="traffic" min="1" max="3" value="2" step="1" oninput="updateSliderL('traffic','traffic-val',['','קל','בינוני','כבד']); calc()">
+        <span class="slider-val" id="traffic-val">בינוני</span>
+      </div>
+      <div class="slider-row">
+        <span class="slider-label">גיל הרכב הנוכחי (שנ')</span>
+        <input type="range" id="car-age" min="0" max="20" value="3" step="1" oninput="updateSlider('car-age','car-age-val',' שנ\''); calc()">
+        <span class="slider-val" id="car-age-val">3 שנ'</span>
+      </div>
+      <div class="slider-row">
+        <span class="slider-label">קפדנות טיפולים שוטפים</span>
+        <input type="range" id="service" min="1" max="3" value="2" step="1" oninput="updateSliderL('service','service-val',['','נמוכה','רגילה','גבוהה']); calc()">
+        <span class="slider-val" id="service-val">רגילה</span>
+      </div>
+      <div class="slider-row">
+        <span class="slider-label">מטען ממוצע</span>
+        <input type="range" id="load" min="1" max="3" value="1" step="1" oninput="updateSliderL('load','load-val',['','קל (1-2 נוסעים)','בינוני (3-4)','כבד (5+)']); calc()">
+        <span class="slider-val" id="load-val">קל (1-2 נוסעים)</span>
+      </div>
+    </div>
+    <div class="results" id="results-adv"></div>
+    <div class="chart-wrap"><canvas id="chart-adv" role="img" aria-label="גרף השפעת גיל רכב">גרף מתקדם</canvas></div>
+    <div class="note" id="note-adv"></div>
+  </div>
+
+  <!-- ===== TAB COMPARE ===== -->
+  <div id="tab-compare" class="tab-panel">
+    <div class="section">
+      <div class="section-title">פרמטרי רכב חשמלי</div>
+      <div class="grid3">
+        <div class="field">
+          <label>מחיר חשמל (₪/קוט"ש)</label>
+          <input type="number" id="elec-price" value="0.62" step="0.01" min="0.2" max="3" oninput="calc()">
+        </div>
+        <div class="field">
+          <label>צריכת חשמלי (קוט"ש/100ק"מ)</label>
+          <input type="number" id="elec-consumption" value="18" step="0.5" min="10" max="40" oninput="calc()">
+        </div>
+        <div class="field">
+          <label>עליית מחיר חשמל/שנה (%)</label>
+          <input type="number" id="elec-rise" value="2.0" step="0.5" min="0" max="15" oninput="calc()">
+        </div>
+      </div>
+    </div>
+    <div class="compare-box" id="compare-box"></div>
+    <div class="chart-wrap"><canvas id="chart-compare" role="img" aria-label="השוואת עלות מצטברת">גרף השוואה</canvas></div>
+    <div class="note">חשמל ביתי: ~0.62 ש"ח/קוט"ש (תעריף 2025). עמדת טעינה מהירה: ~1.10-1.50 ש"ח/קוט"ש.</div>
+  </div>
+
+  <!-- ===== TAB HISTORY ===== -->
+  <div id="tab-history" class="tab-panel">
+    <div class="section">
+      <div class="section-title">מחירי דלק ממוצעים שנתיים בישראל (₪ לליטר, שירות עצמי, כולל מע"מ)</div>
+      <div style="overflow-x:auto;">
+        <table class="price-table" id="history-table"></table>
+      </div>
+      <p class="history-note">מקור: מינהל הדלק והגז, משרד האנרגיה. 2026: מחיר מאי 2026.</p>
+    </div>
+    <div class="chart-wrap" style="height:280px;"><canvas id="chart-history" role="img" aria-label="גרף היסטורי">גרף היסטורי</canvas></div>
+    <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
+      <button class="btn" onclick="fillAvg2020()">ממוצע 2020-2025 ← למחשבון</button>
+      <button class="btn" onclick="fillYear(2024)">מחיר 2024 ← למחשבון</button>
+      <button class="btn" onclick="fillYear(2025)">מחיר 2025 ← למחשבון</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ==================== DATA ====================
+const FUEL_HISTORY = {
+  petrol95: { 2011:6.80,2012:7.35,2013:7.20,2014:6.85,2015:5.80,2016:5.55,2017:5.75,2018:6.35,2019:6.50,2020:5.40,2021:6.00,2022:7.45,2023:7.20,2024:7.50,2025:7.90,2026:8.07 },
+  petrol98: { 2011:7.10,2012:7.65,2013:7.55,2014:7.20,2015:6.15,2016:5.90,2017:6.10,2018:6.70,2019:6.85,2020:5.75,2021:6.35,2022:7.85,2023:7.65,2024:7.95,2025:8.30,2026:8.55 },
+  diesel:   { 2011:5.80,2012:6.30,2013:6.10,2014:5.85,2015:4.95,2016:4.75,2017:4.95,2018:5.45,2019:5.65,2020:4.80,2021:5.30,2022:6.55,2023:6.50,2024:6.90,2025:7.20,2026:7.50 },
+  hybrid:   { 2011:6.80,2012:7.35,2013:7.20,2014:6.85,2015:5.80,2016:5.55,2017:5.75,2018:6.35,2019:6.50,2020:5.40,2021:6.00,2022:7.45,2023:7.20,2024:7.50,2025:7.90,2026:8.07 },
+  lpg:      { 2011:2.80,2012:3.00,2013:2.95,2014:2.80,2015:2.40,2016:2.25,2017:2.35,2018:2.60,2019:2.70,2020:2.30,2021:2.55,2022:3.20,2023:3.15,2024:3.10,2025:3.40,2026:3.60 }
+};
+
+// צריכה ריאלית [עירוני, מעורב, כביש] לפי סוג רכב + דלק - נתונים מציאותיים מעודכנים
+const CAR_CONSUMPTION = {
+  mini:      { petrol95:[7.5,6.9,6.0], petrol98:[7.7,7.1,6.2], diesel:[6.0,5.0,4.5], hybrid:[5.5,5.0,4.5], lpg:[8.5,7.9,6.9] },
+  small:     { petrol95:[8.5,7.1,6.2], petrol98:[8.8,7.3,6.5], diesel:[6.2,5.5,4.8], hybrid:[5.5,5.0,4.5], lpg:[9.5,8.1,7.2] },
+  family:    { petrol95:[9.5,7.7,6.5], petrol98:[9.8,7.9,6.7], diesel:[6.5,5.5,4.8], hybrid:[5.8,5.1,4.6], lpg:[10.5,8.7,7.5] },
+  suv_small: { petrol95:[9.5,7.7,6.5], petrol98:[9.8,7.9,6.7], diesel:[6.8,5.8,5.0], hybrid:[6.2,5.4,4.9], lpg:[10.5,8.7,7.5] },
+  suv_mid:   { petrol95:[11.5,9.1,7.8], petrol98:[11.8,9.4,8.0], diesel:[8.0,6.6,5.8], hybrid:[7.5,6.4,5.6], lpg:[12.5,10.1,8.8] },
+  suv_large: { petrol95:[13.5,10.5,9.0], petrol98:[13.8,10.8,9.3], diesel:[9.5,8.0,7.0], hybrid:[9.0,7.7,6.8], lpg:[15.0,11.5,10.0] },
+  van:       { petrol95:[14.0,11.5,10.0], petrol98:[14.5,12.0,10.5], diesel:[10.0,8.5,7.5], hybrid:[null,null,null], lpg:[15.5,12.5,11.0] },
+  pickup:    { petrol95:[15.0,12.5,11.0], petrol98:[15.5,13.0,11.5], diesel:[11.5,10.0,8.8], hybrid:[null,null,null], lpg:[16.5,13.5,12.0] }
+};
+
+const FUEL_NAMES = { petrol95:'בנזין 95', petrol98:'בנזין 98', diesel:'סולר', hybrid:'היברידי (בנזין)', lpg:'גז LPG' };
+// מיפוי סוג דלק מ-API למפתח שלנו
+const FUEL_MAP = {
+  'בנזין':'petrol95', 'BENZIN':'petrol95', 'benzin':'petrol95',
+  'סולר':'diesel', 'SOLAR':'diesel', 'solar':'diesel', 'diesel':'diesel',
+  'גז':'lpg', 'GAS':'lpg', 'gas':'lpg', 'LPG':'lpg',
+  'היברידי':'hybrid', 'HYBRID':'hybrid', 'hybrid':'hybrid',
+  'חשמל':'electric', 'ELECTRIC':'electric'
+};
+const DRIVE_IDX = { city:0, mixed:1, highway:2 };
+
+let currentFuel = 'petrol95';
+let charts = {};
+let lookupData = null; // נתוני הרכב שנשלפו
+
+// ==================== PLATE LOOKUP ====================
+function formatPlate(el) {
+  // מסיר אות שאינה ספרה מקף ורווח
+  let val = el.value.replace(/[^\d\-]/g,'');
+  el.value = val;
+}
+
+async function lookupCar() {
+  const raw = document.getElementById('plate-input').value.replace(/\D/g,'');
+  if (raw.length < 5 || raw.length > 8) {
+    showLookupError('מספר רישוי חייב להיות 5-8 ספרות');
+    return;
+  }
+  const btn = document.getElementById('lookup-btn');
+  btn.disabled = true;
+  btn.textContent = 'מחפש...';
+  setLookupStatus('שולף נתונים מ-data.gov.il...');
+  hideLookupError();
+  document.getElementById('lookup-result').classList.remove('visible');
+
+  try {
+    const url = `https://data.gov.il/api/3/action/datastore_search?resource_id=053cea08-09bc-40ec-8f7a-156f0677aff3&filters={"mispar_rechev":"${raw}"}&limit=1`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('שגיאת רשת ' + res.status);
+    const data = await res.json();
+    if (!data.success) throw new Error('ה-API החזיר שגיאה');
+    const records = data.result?.records;
+    if (!records || records.length === 0) {
+      showLookupError('מספר הרישוי לא נמצא במאגר משרד הרישוי');
+      setLookupStatus('');
+      return;
+    }
+    
+    // שליפה שנייה: נתוני צריכת דלק מציאותיים מה-API העולמי (fueleconomy.gov)
+    setLookupStatus('מחפש נתוני צריכת דלק מציאותיים (FuelEconomy.gov API)...');
+    let realCons = null;
+    try {
+      let makeName = records[0].tozeret_nm || '';
+      let modelName = records[0].kinuy_mishari || records[0].degem_nm || '';
+      const yearStr = records[0].shnat_yitzur || '';
+
+      // המרת שם יצרן לעברית לאנגלית והתאמה למבנה האמריקאי (בסיסי)
+      const makeMap = {'טויוטה':'Toyota','יונדאי':'Hyundai','קיה':'Kia','מאזדה':'Mazda','סקודה':'Skoda','הונדה':'Honda','ניסאן':'Nissan','מיצובישי':'Mitsubishi','סוזוקי':'Suzuki','שברולט':'Chevrolet','רנו':'Renault','פיג\'ו':'Peugeot','סיאט':'Seat','פולקסווגן':'Volkswagen','פורד':'Ford'};
+      let makeUS = makeName.split(' ')[0].toUpperCase();
+      // אם זה בעברית, נסה למפות
+      for (const [heb, eng] of Object.entries(makeMap)) {
+        if (makeName.includes(heb)) { makeUS = eng; break; }
+      }
+      if (makeUS === makeName.split(' ')[0].toUpperCase()) {
+        // המרה ל-Title Case (למשל TOYOTA -> Toyota)
+        makeUS = makeUS.charAt(0).toUpperCase() + makeUS.slice(1).toLowerCase();
+      }
+      
+      // מודל - ניקח לרוב את המילה הראשונה (לדוגמה "COROLLA SPACE" -> "Corolla")
+      let modelUS = modelName.split(' ')[0];
+      modelUS = modelUS.charAt(0).toUpperCase() + modelUS.slice(1).toLowerCase();
+
+      // בקשה ראשונה: קבלת מזהה הרכב מה-API העולמי
+      const optRes = await fetch(`https://www.fueleconomy.gov/ws/rest/vehicle/menu/options?year=${yearStr}&make=${makeUS}&model=${modelUS}`, { headers: { 'Accept': 'application/json' } }).catch(() => null);
+      if (optRes && optRes.ok) {
+        const optData = await optRes.json();
+        let vehicleId = null;
+        if (optData.menuItem) {
+          vehicleId = Array.isArray(optData.menuItem) ? optData.menuItem[0].value : optData.menuItem.value;
+        }
+        
+        // בקשה שנייה: קבלת הנתונים המדויקים לפי המזהה
+        if (vehicleId) {
+          const vehRes = await fetch(`https://www.fueleconomy.gov/ws/rest/vehicle/${vehicleId}`, { headers: { 'Accept': 'application/json' } });
+          if (vehRes.ok) {
+            const vehData = await vehRes.json();
+            const mpg = parseFloat(vehData.comb08); // צריכה משולבת ב-MPG
+            if (mpg > 0) {
+              // המרה מ-MPG ל-ליטר/100 ק"מ
+              realCons = (235.214583 / mpg).toFixed(1);
+            }
+          }
+        }
+      }
+      
+      if (!realCons) throw new Error('Not found in US API');
+    } catch (e) {
+      // במידה והרכב לא נמצא ב-API האמריקאי, נשהה מעט וניתן לפולבק המשוער לעבוד
+      await new Promise(r => setTimeout(r, 400)); 
+    }
+
+    processCar(records[0], realCons);
+    setLookupStatus('');
+  } catch(e) {
+    showLookupError('שגיאה בשליפה: ' + e.message);
+    setLookupStatus('');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🔍 שלוף נתונים';
+  }
+}
+
+function processCar(r, realCons) {
+  // שדות עיקריים מה-API
+  const make   = r.tozeret_nm || r.tozeret_cd || '';
+  const model  = r.kinuy_mishari || r.degem_nm || '';
+  const year   = r.shnat_yitzur || '';
+  const fuel   = r.sug_delek_nm || '';
+  const engine = r.nefach_manoa ? r.nefach_manoa + ' סמ"ק' : '';
+  const hp     = r.koah_sus ? r.koah_sus + ' כ"ס' : '';
+  const color  = r.tzeva_rechev || '';
+  const tokef  = r.tokef_dt || '';
+  const engineCode = r.degem_manoa || ''; // דגם מנוע (קודם הוגדר בטעות כצריכה)
+  const mispar = r.mispar_rechev || '';
+
+  // שימוש בנתון הריאלי אם חזר מה-API, אחרת נשמור על הערך הריק שימולא בברירת המחדל הריאלית של הקוד
+  const cons = realCons ? realCons.toString() : '';
+
+  lookupData = { make, model, year, fuel, engine, hp, cons, engineCode, mispar, hasRealAPI: !!realCons };
+
+  document.getElementById('lr-title').textContent = `${make} ${model} (${year})`;
+
+  let fieldsHtml = '';
+  if (fuel)   fieldsHtml += field('סוג דלק', fuel);
+  if (engine) fieldsHtml += field('נפח מנוע', engine);
+  if (hp)     fieldsHtml += field('הספק', hp);
+  if (color)  fieldsHtml += field('צבע', color);
+  if (engineCode) fieldsHtml += field('דגם מנוע', engineCode);
+  if (cons)   fieldsHtml += field('צריכה מציאותית (API)', (100 / parseFloat(cons)).toFixed(1) + ' ק"מ/ליטר');
+  if (tokef)  fieldsHtml += field('טופס תוקף', tokef.split('T')[0]);
+
+  document.getElementById('lr-fields').innerHTML = fieldsHtml;
+  document.getElementById('lookup-result').classList.add('visible');
+}
+
+function field(label, val) {
+  return `<div class="lookup-field"><span>${label}: </span><strong>${val}</strong></div>`;
+}
+
+function applyLookup() {
+  if (!lookupData) return;
+  const { fuel, cons, year } = lookupData;
+
+  // זיהוי חכם של סוג דלק
+  let fuelKey = 'petrol95'; // ברירת מחדל
+  const fuelString = (fuel + ' ' + (lookupData.engineCode || '') + ' ' + (lookupData.model || '')).toLowerCase();
+  
+  if (fuelString.includes('היבריד') || fuelString.includes('hybrid') || fuelString.includes('phev')) {
+    fuelKey = 'hybrid';
+  } else if (fuelString.includes('חשמל') || fuelString.includes('electric') || fuelString.includes('ev')) {
+    fuelKey = 'electric';
+  } else if (fuelString.includes('סולר') || fuelString.includes('diesel')) {
+    fuelKey = 'diesel';
+  } else if (fuelString.includes('גז') || fuelString.includes('lpg')) {
+    fuelKey = 'lpg';
+  }
+
+  if (fuelKey === 'electric') {
+    alert('רכב חשמלי - עבור ללשונית "השוואת חשמלי"');
+    showTab('compare');
+    return;
+  }
+
+  // הפעל את כפתור הדלק המתאים
+  document.querySelectorAll('.fuel-preset').forEach(b => {
+    b.classList.toggle('active', b.dataset.fuel === fuelKey);
+  });
+  currentFuel = fuelKey;
+  const price2025 = FUEL_HISTORY[fuelKey][2025] || FUEL_HISTORY[fuelKey][2024];
+  document.getElementById('fuel-price').value = price2025.toFixed(2);
+  document.getElementById('fuel-label-badge').textContent = FUEL_NAMES[fuelKey] + ' \u2022 2025';
+
+  // עדכון שנת התחלה
+  if (year) {
+    const age = new Date().getFullYear() - parseInt(year);
+    document.getElementById('car-age').value = Math.max(0, Math.min(20, age));
+    document.getElementById('car-age-val').textContent = age + ' שנ\'';
+  }
+
+  // עדכון צריכה - מה-API אם קיים, אחרת מבוסס על ממוצע הקטגוריה המציאותי
+  if (cons && !isNaN(parseFloat(cons))) {
+    const c = parseFloat(cons);
+    document.getElementById('consumption').value = (100 / c).toFixed(1);
+    document.getElementById('cons-source').textContent = lookupData.hasRealAPI ? 'מציאותי (API)' : 'מציאותי משוער';
+    document.getElementById('cons-source').className = 'badge badge-green';
+  } else {
+    applyCarType();
+    // טבלת ההערכות עודכנה להיות מציאותית לחלוטין ולכן אין צורך להוסיף 15%
+    document.getElementById('cons-source').textContent = 'מציאותי (ממוצע קטגוריה)';
+    document.getElementById('cons-source').className = 'badge badge-blue';
+  }
+
+  showTab('basic');
+  calc();
+  setLookupStatus(`\u2705 הנתונים הוחלו: ${lookupData.make} ${lookupData.model} (${lookupData.year})`);
+}
+
+function setLookupStatus(msg) { document.getElementById('lookup-status').textContent = msg; }
+function showLookupError(msg) { const e = document.getElementById('lookup-error'); e.textContent = msg; e.classList.add('visible'); }
+function hideLookupError()    { document.getElementById('lookup-error').classList.remove('visible'); }
+
+// ==================== FUEL SELECT ====================
+function selectFuel(el) {
+  document.querySelectorAll('.fuel-preset').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  currentFuel = el.dataset.fuel;
+  const p = FUEL_HISTORY[currentFuel][2025] || FUEL_HISTORY[currentFuel][2024];
+  document.getElementById('fuel-price').value = p.toFixed(2);
+  document.getElementById('fuel-label-badge').textContent = FUEL_NAMES[currentFuel] + ' \u2022 2025';
+  applyCarType();
+}
+
+function applyCarType() {
+  const ct = document.getElementById('car-type').value;
+  const dt = document.getElementById('drive-type').value;
+  const idx = DRIVE_IDX[dt] || 1;
+  const c = CAR_CONSUMPTION[ct]?.[currentFuel]?.[idx];
+  if (c) {
+    document.getElementById('consumption').value = (100 / c).toFixed(1);
+    document.getElementById('cons-source').textContent = 'הערכה';
+    document.getElementById('cons-source').className = 'badge badge-blue';
+  }
+  calc();
+}
+function applyDriveType() { applyCarType(); }
+
+// ==================== VAT CALC ====================
+function calcFromTotal() {
+  const total = parseFloat(document.getElementById('total-paid').value) || 0;
+  const vatRate = 0.17; // מע"מ 17% בישראל
+  const withoutVat = total / (1 + vatRate);
+  const vat = total - withoutVat;
+  const deductedVat = vat * (2 / 3);
+  const recognized = total - deductedVat;
+  document.getElementById('annual-spend').value = Math.round(recognized);
+  calc();
+}
+
+function calcFromSpend() {
+  const recognized = parseFloat(document.getElementById('annual-spend').value) || 0;
+  const vatRate = 0.17;
+  const total = recognized / (1 - (vatRate / (1 + vatRate)) * (2 / 3));
+  document.getElementById('total-paid').value = Math.round(total);
+  calc();
+}
+
+// ==================== SLIDERS ====================
+function updateSlider(id, outId, suffix) { document.getElementById(outId).textContent = document.getElementById(id).value + suffix; }
+function updateSliderL(id, outId, labels) { document.getElementById(outId).textContent = labels[parseInt(document.getElementById(id).value)] || ''; }
+
+// ==================== CALC ====================
+function v(id) { return parseFloat(document.getElementById(id).value) || 0; }
+function fmt(n, dec) { if (isNaN(n) || n === null) return '-'; return n.toLocaleString('he-IL', { maximumFractionDigits: dec ?? 0, minimumFractionDigits: dec ?? 0 }); }
+function destroyChart(id) { if (charts[id]) { charts[id].destroy(); delete charts[id]; } }
+
+function calc() {
+  const spend = v('annual-spend');
+  const totalPaid = v('total-paid') || spend;
+  const price = v('fuel-price');
+  const kml = v('consumption');
+  const cons = kml > 0 ? 100 / kml : 0; // המרה פנימית ל- ליטר/100ק"מ לצורך חישובים
+  
+  const years = Math.max(1, Math.round(v('years')));
+  const startYear = Math.round(v('start-year')) || 2025;
+  const priceRise = v('price-rise') / 100;
+  const spendRise = v('spend-rise') / 100;
+
+  // חישוב הק"מ לפי הסכום האמיתי ששולם
+  const litersPerYear = price > 0 ? totalPaid / price : 0;
+  const kmPerYear     = cons  > 0 ? (litersPerYear / cons) * 100 : 0;
+
+  const labels=[], kmArr=[], spendArr=[], fuelPriceArr=[], cumArr=[];
+  let cumTotal = 0;
+  for (let i = 0; i < years; i++) {
+    const p = price * Math.pow(1+priceRise, i);
+    const s = spend * Math.pow(1+spendRise, i); // הוצאה מוכרת למעקב עלויות
+    const tp = totalPaid * Math.pow(1+spendRise, i); // סכום כולל לחישוב הקילומטרים
+    const lit = p > 0 ? tp/p : 0;
+    const km  = cons > 0 ? (lit/cons)*100 : 0;
+    cumTotal += s;
+    labels.push(startYear + i);
+    kmArr.push(Math.round(km));
+    spendArr.push(Math.round(s));
+    fuelPriceArr.push(+p.toFixed(2));
+    cumArr.push(Math.round(cumTotal));
+  }
+  const totalKm   = kmArr.reduce((a,b)=>a+b, 0);
+  const avgKm     = Math.round(totalKm / years);
+  const totalSpend = cumArr[cumArr.length-1];
+
+  const activeTab = document.querySelector('.tab-panel.active')?.id?.replace('tab-','');
+
+  if (activeTab === 'basic') {
+    document.getElementById('results-basic').innerHTML = `
+      <div class="metric green"><div class="metric-label">ק"מ בשנה (ממוצע)</div><div class="metric-val">${fmt(avgKm)}</div><div class="metric-sub">ק"מ</div></div>
+      <div class="metric"><div class="metric-label">ליטרים בשנה</div><div class="metric-val">${fmt(Math.round(litersPerYear))}</div><div class="metric-sub">ליטר</div></div>
+      <div class="metric blue"><div class="metric-label">סה"כ ק"מ (${years} שנ')</div><div class="metric-val">${fmt(totalKm)}</div><div class="metric-sub">ק"מ</div></div>
+      <div class="metric amber"><div class="metric-label">סה"כ הוצאה</div><div class="metric-val">${fmt(totalSpend)}</div><div class="metric-sub">₪ (${years} שנ')</div></div>
+      <div class="metric"><div class="metric-label">עלות לק"מ</div><div class="metric-val">${cons>0?((price*cons)/100).toFixed(2):'-'}</div><div class="metric-sub">₪/ק"מ</div></div>
+    `;
+    document.getElementById('note-main').textContent =
+      `${FUEL_NAMES[currentFuel]}, צריכה ${kml.toFixed(1)} ק"מ/ל', מחיר ${price.toFixed(2)} ₪/ל' (${startYear}). עליית מחיר ${(priceRise*100).toFixed(1)}%/שנה - מחיר ${startYear+years-1}: ${fuelPriceArr[fuelPriceArr.length-1].toFixed(2)} ₪/ל'.`;
+    buildChartMain(labels, kmArr, fuelPriceArr);
+  }
+
+  if (activeTab === 'advanced') {
+    const cityPct  = v('city-pct')/100;
+    const traffic  = parseInt(document.getElementById('traffic').value);
+    const carAge   = parseInt(document.getElementById('car-age').value);
+    const service  = parseInt(document.getElementById('service').value);
+    const load     = parseInt(document.getElementById('load').value);
+    const tMult    = [1,1.0,1.09,1.20][traffic];
+    const aMult    = 1 + carAge * 0.009;
+    const sMult    = [1,1.06,1.0,0.96][service];
+    const cMult    = 1 + cityPct * 0.22;
+    const lMult    = [1,1.0,1.05,1.12][load];
+    const adjCons  = cons * tMult * aMult * sMult * cMult * lMult;
+    const adjLit   = price > 0 ? totalPaid/price : 0;
+    const adjKm    = adjCons > 0 ? (adjLit/adjCons)*100 : 0;
+    const diff     = adjKm - kmPerYear;
+    const totalMult = tMult*aMult*sMult*cMult*lMult;
+
+    document.getElementById('results-adv').innerHTML = `
+      <div class="metric green"><div class="metric-label">ק"מ/שנה מתואם</div><div class="metric-val">${fmt(Math.round(adjKm))}</div><div class="metric-sub">ק"מ</div></div>
+      <div class="metric"><div class="metric-label">צריכה מתואמת</div><div class="metric-val">${adjCons > 0 ? (100/adjCons).toFixed(1) : '-'}</div><div class="metric-sub">ק"מ/ליטר</div></div>
+      <div class="metric ${diff>=0?'green':'amber'}"><div class="metric-label">פער מהבסיסי</div><div class="metric-val">${diff>=0?'+':''}${fmt(Math.round(diff))}</div><div class="metric-sub">ק"מ/שנה</div></div>
+      <div class="metric"><div class="metric-label">מכפיל פגיעה</div><div class="metric-val">${totalMult.toFixed(2)}x</div><div class="metric-sub">לעומת אופטימלי</div></div>
+    `;
+    document.getElementById('note-adv').textContent =
+      `תנועה x${tMult.toFixed(2)}, גיל x${aMult.toFixed(2)}, טיפולים x${sMult.toFixed(2)}, עיר x${cMult.toFixed(2)}, מטען x${lMult.toFixed(2)}.`;
+    const ages = Array.from({length:21},(_,i)=>i);
+    const ageKm = ages.map(age => { const am=1+age*0.009; const ac=cons*tMult*am*sMult*cMult*lMult; return ac>0?Math.round((adjLit/ac)*100):0; });
+    buildChartAdv(ages, ageKm);
+  }
+
+  if (activeTab === 'compare') {
+    const ep=v('elec-price'), ec=v('elec-consumption'), er=v('elec-rise')/100;
+    const fuelPerKm = price>0&&cons>0 ? (cons/100)*price : 0;
+    const elecPerKm = ep>0&&ec>0 ? (ec/100)*ep : 0;
+    const fuelCum=[], elecCum=[];
+    let fc=0, ecc=0;
+    for (let i=0;i<years;i++) {
+      const p2=price*Math.pow(1+priceRise,i);
+      const ep2=ep*Math.pow(1+er,i);
+      fc  += kmPerYear*(cons/100)*p2;
+      ecc += kmPerYear*(ec/100)*ep2;
+      fuelCum.push(Math.round(fc));
+      elecCum.push(Math.round(ecc));
+    }
+    document.getElementById('compare-box').innerHTML = `
+      <div class="compare-row"><span class="cmp-label">עלות לק"מ - ${FUEL_NAMES[currentFuel]}</span><span class="cmp-val c-amber">${fuelPerKm.toFixed(2)} ₪/ק"מ</span></div>
+      <div class="compare-row"><span class="cmp-label">עלות לק"מ - חשמלי</span><span class="cmp-val c-green">${elecPerKm.toFixed(2)} ₪/ק"מ</span></div>
+      <div class="compare-row"><span class="cmp-label">יחס (דלק/חשמל)</span><span class="cmp-val c-blue">${elecPerKm>0?(fuelPerKm/elecPerKm).toFixed(1):'-'}x</span></div>
+      <div class="compare-row"><span class="cmp-label">חיסכון שנתי</span><span class="cmp-val c-green">${fmt(Math.round(kmPerYear*(fuelPerKm-elecPerKm)))} ₪</span></div>
+      <div class="compare-row"><span class="cmp-label">חיסכון מצטבר (${years} שנ')</span><span class="cmp-val c-green">${fmt(Math.round(fuelCum[fuelCum.length-1]-elecCum[elecCum.length-1]))} ₪</span></div>
+    `;
+    buildChartCompare(labels, fuelCum, elecCum);
+  }
+}
+
+// ==================== CHARTS ====================
+function buildChartMain(labels, kmArr, priceArr) {
+  destroyChart('chart-main');
+  charts['chart-main'] = new Chart(document.getElementById('chart-main'), {
+    type:'bar',
+    data:{ labels, datasets:[
+      { label:'ק"מ בשנה', data:kmArr, backgroundColor:'rgba(29,158,117,0.7)', yAxisID:'y' },
+      { label:'מחיר ל\'(₪)', data:priceArr, type:'line', borderColor:'#BA7517', backgroundColor:'transparent', borderWidth:2, pointRadius:2, yAxisID:'y2' }
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ labels:{ font:{size:12}, color:'#5f5e5a' } } },
+      scales:{
+        y:{ ticks:{ color:'#888', font:{size:11}, callback:v=>v.toLocaleString('he-IL') } },
+        y2:{ position:'left', ticks:{ color:'#BA7517', font:{size:11}, callback:v=>'₪'+v.toFixed(2) } },
+        x:{ ticks:{ color:'#888', font:{size:11}, autoSkip:true, maxTicksLimit:12 } }
+      }
+    }
+  });
+}
+
+function buildChartAdv(ages, km) {
+  destroyChart('chart-adv');
+  charts['chart-adv'] = new Chart(document.getElementById('chart-adv'), {
+    type:'line',
+    data:{ labels:ages.map(a=>a+' שנ\''), datasets:[{ label:'ק"מ/שנה לפי גיל רכב', data:km, borderColor:'#185FA5', backgroundColor:'rgba(24,95,165,0.08)', fill:true, borderWidth:2, pointRadius:3 }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ display:false } },
+      scales:{ y:{ ticks:{ color:'#888', font:{size:11}, callback:v=>v.toLocaleString('he-IL') } }, x:{ ticks:{ color:'#888', font:{size:11} } } }
+    }
+  });
+}
+
+function buildChartCompare(labels, fuel, elec) {
+  destroyChart('chart-compare');
+  charts['chart-compare'] = new Chart(document.getElementById('chart-compare'), {
+    type:'line',
+    data:{ labels, datasets:[
+      { label:'דלק - עלות מצטברת', data:fuel, borderColor:'#BA7517', backgroundColor:'transparent', borderWidth:2, borderDash:[5,3] },
+      { label:'חשמלי - עלות מצטברת', data:elec, borderColor:'#1D9E75', backgroundColor:'transparent', borderWidth:2 }
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ labels:{ font:{size:12}, color:'#5f5e5a' } } },
+      scales:{
+        y:{ ticks:{ color:'#888', font:{size:11}, callback:v=>'₪'+v.toLocaleString('he-IL') } },
+        x:{ ticks:{ color:'#888', font:{size:11}, autoSkip:true, maxTicksLimit:12 } }
+      }
+    }
+  });
+}
+
+// ==================== HISTORY ====================
+function initHistory() {
+  const years = Object.keys(FUEL_HISTORY.petrol95).map(Number).sort((a,b)=>a-b);
+  const fuels = ['petrol95','petrol98','diesel','lpg'];
+  const fNames = ['בנזין 95','בנזין 98','סולר','גז LPG'];
+  let html = '<thead><tr><th>שנה</th>' + fNames.map(f=>`<th>${f}</th>`).join('') + '</tr></thead><tbody>';
+  years.forEach(yr => {
+    html += `<tr><td><strong>${yr}</strong></td>` + fuels.map(f => `<td>${FUEL_HISTORY[f][yr]?.toFixed(2) || '-'}</td>`).join('') + '</tr>';
+  });
+  html += '</tbody>';
+  document.getElementById('history-table').innerHTML = html;
+}
+
+function buildHistoryChart() {
+  const years = Object.keys(FUEL_HISTORY.petrol95).map(Number).sort((a,b)=>a-b);
+  destroyChart('chart-history');
+  charts['chart-history'] = new Chart(document.getElementById('chart-history'), {
+    type:'line',
+    data:{ labels:years, datasets:[
+      { label:'בנזין 95', data:years.map(y=>FUEL_HISTORY.petrol95[y]), borderColor:'#185FA5', backgroundColor:'transparent', borderWidth:2, pointRadius:3 },
+      { label:'בנזין 98', data:years.map(y=>FUEL_HISTORY.petrol98[y]), borderColor:'#9FE1CB', backgroundColor:'transparent', borderWidth:1.5, borderDash:[4,3], pointRadius:2 },
+      { label:'סולר',    data:years.map(y=>FUEL_HISTORY.diesel[y]),    borderColor:'#BA7517', backgroundColor:'transparent', borderWidth:2, pointRadius:3 },
+      { label:'גז LPG',  data:years.map(y=>FUEL_HISTORY.lpg[y]),       borderColor:'#888780', backgroundColor:'transparent', borderWidth:1.5, borderDash:[3,3], pointRadius:2 }
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ labels:{ font:{size:12}, color:'#5f5e5a' } } },
+      scales:{
+        y:{ ticks:{ color:'#888', font:{size:11}, callback:v=>'₪'+v.toFixed(2) } },
+        x:{ ticks:{ color:'#888', font:{size:11} } }
+      }
+    }
+  });
+}
+
+function fillAvg2020() {
+  const yrs=[2020,2021,2022,2023,2024,2025];
+  const prices = yrs.map(y=>FUEL_HISTORY[currentFuel][y]).filter(Boolean);
+  document.getElementById('fuel-price').value = (prices.reduce((a,b)=>a+b,0)/prices.length).toFixed(2);
+  showTab('basic');
+}
+function fillYear(yr) {
+  const p = FUEL_HISTORY[currentFuel][yr];
+  if (p) document.getElementById('fuel-price').value = p.toFixed(2);
+  showTab('basic');
+}
+
+// ==================== TABS ====================
+function showTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  document.querySelectorAll('.tab')[['basic','advanced','compare','history'].indexOf(name)].classList.add('active');
+  if (name==='history') { initHistory(); buildHistoryChart(); } else { calc(); }
+}
+
+// ==================== INIT ====================
+updateSlider('city-pct','city-pct-val','%');
+updateSliderL('traffic','traffic-val',['','קל','בינוני','כבד']);
+updateSlider('car-age','car-age-val',' שנ\'');
+updateSliderL('service','service-val',['','נמוכה','רגילה','גבוהה']);
+calcFromSpend();
+updateSliderL('load','load-val',['','קל (1-2 נוסעים)','בינוני (3-4)','כבד (5+)']);
+
+// Enter על שדה הלוחית
+document.getElementById('plate-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') lookupCar();
+});
+
+calc();
+</script>
+</body>
+</html>
